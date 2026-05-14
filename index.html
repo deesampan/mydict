@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>我的词典 · My Dictionary</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --blue-mid: #93c5fd;
+      --blue-dark: #1d4ed8;
+      --text: #1e293b;
+      --text-soft: #64748b;
+      --border: #e2e8f0;
+      --white: #ffffff;
+      --radius: 16px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f8fafc;
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-inner {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .logo-cn {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: 2px;
+    }
+
+    .logo-en {
+      font-size: 11px;
+      color: var(--text-soft);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .count-badge {
+      background: var(--blue-light);
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      padding: 20px 16px 100px;
+      max-width: 480px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-soft);
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.4;
+    }
+
+    .empty-state h2 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Card grid ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* ── Flashcard ── */
+    .card-wrap {
+      perspective: 800px;
+    }
+
+    .card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3/4;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 12px;
+      gap: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.04);
+    }
+
+    .card-front {
+      background: var(--white);
+      border: 1px solid var(--border);
+    }
+
+    .card-back {
+      background: var(--blue);
+      transform: rotateY(180deg);
+    }
+
+    .char {
+      font-size: 38px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+      text-align: center;
+      word-break: break-all;
+    }
+
+    .pinyin {
+      font-size: 13px;
+      color: var(--blue);
+      font-weight: 500;
+      text-align: center;
+      letter-spacing: 0.3px;
+    }
+
+    .tap-hint {
+      position: absolute;
+      bottom: 10px;
+      font-size: 10px;
+      color: var(--text-soft);
+      opacity: 0.6;
+    }
+
+    .meaning {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--white);
+      text-align: center;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .meaning-hint {
+      font-size: 11px;
+      color: rgba(255,255,255,0.6);
+    }
+
+    /* delete button */
+    .delete-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(239,68,68,0.1);
+      border: none;
+      color: #ef4444;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 5;
+    }
+
+    .card-wrap:hover .delete-btn,
+    .card-wrap:active .delete-btn {
+      opacity: 1;
+    }
+
+    /* ── FAB ── */
+    .fab {
+      position: fixed;
+      bottom: 28px;
+      right: calc(50% - 240px + 16px);
+      right: 20px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: var(--white);
+      border: none;
+      font-size: 26px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(37,99,235,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, background 0.2s;
+      z-index: 20;
+    }
+
+    .fab:active {
+      transform: scale(0.93);
+      background: var(--blue-dark);
+    }
+
+    /* ── Modal overlay ── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.45);
+      backdrop-filter: blur(4px);
+      z-index: 30;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--white);
+      border-radius: 24px 24px 0 0;
+      width: 100%;
+      max-width: 480px;
+      padding: 24px 20px 40px;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .overlay.open .modal {
+      transform: translateY(0);
+    }
+
+    .modal-handle {
+      width: 36px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 20px;
+    }
+
+    .modal h2 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: var(--text);
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 16px;
+      color: var(--text);
+      background: var(--white);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+    }
+
+    input::placeholder {
+      color: #cbd5e1;
+    }
+
+    #char-input {
+      font-size: 24px;
+      font-weight: 600;
+      text-align: center;
+      letter-spacing: 4px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .btn-cancel {
+      flex: 1;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--text-soft);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-save {
+      flex: 2;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: var(--blue);
+      color: var(--white);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-save:active {
+      background: var(--blue-dark);
+    }
+
+    .btn-save:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* error */
+    .error-msg {
+      font-size: 12px;
+      color: #ef4444;
+      margin-top: 4px;
+      display: none;
+    }
+    .error-msg.show { display: block; }
+
+    /* ── Animations ── */
+    @keyframes pop-in {
+      from { opacity: 0; transform: scale(0.88); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .card-wrap {
+      animation: pop-in 0.3s ease both;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-cn">我的词典</span>
+        <span class="logo-en">My Dictionary</span>
+      </div>
+      <span class="count-badge" id="count-badge">0 cards</span>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">📖</div>
+      <h2>No cards yet</h2>
+      <p>Tap <strong>+</strong> to add your first<br/>Chinese word or sentence.</p>
+    </div>
+    <div class="cards-grid" id="cards-grid" style="display:none;"></div>
+  </main>
+
+  <button class="fab" id="fab-btn" aria-label="Add card">＋</button>
+
+  <!-- Add card modal -->
+  <div class="overlay" id="overlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Add flashcard">
+      <div class="modal-handle"></div>
+      <h2>Add Flashcard</h2>
+
+      <div class="form-group">
+        <label for="char-input">Chinese 汉字</label>
+        <input id="char-input" type="text" placeholder="你好" autocomplete="off" />
+        <p class="error-msg" id="char-error">Please enter the Chinese character(s).</p>
+      </div>
+
+      <div class="form-group">
+        <label for="pinyin-input">Pinyin 拼音</label>
+        <input id="pinyin-input" type="text" placeholder="nǐ hǎo" autocomplete="off" />
+        <p class="error-msg" id="pinyin-error">Please enter the pinyin.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="meaning-input">Meaning 意思</label>
+        <input id="meaning-input" type="text" placeholder="Hello / Hi" autocomplete="off" />
+        <p class="error-msg" id="meaning-error">Please enter the meaning.</p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-cancel" id="cancel-btn">Cancel</button>
+        <button class="btn-save" id="save-btn">Save Card</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'mydict_cards';
+
+    let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    const overlay     = document.getElementById('overlay');
+    const fabBtn      = document.getElementById('fab-btn');
+    const cancelBtn   = document.getElementById('cancel-btn');
+    const saveBtn     = document.getElementById('save-btn');
+    const charInput   = document.getElementById('char-input');
+    const pinyinInput = document.getElementById('pinyin-input');
+    const meaningInput= document.getElementById('meaning-input');
+    const cardsGrid   = document.getElementById('cards-grid');
+    const emptyState  = document.getElementById('empty-state');
+    const countBadge  = document.getElementById('count-badge');
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    }
+
+    function updateCount() {
+      const n = cards.length;
+      countBadge.textContent = n === 1 ? '1 card' : `${n} cards`;
+    }
+
+    function renderAll() {
+      cardsGrid.innerHTML = '';
+      if (cards.length === 0) {
+        emptyState.style.display = 'block';
+        cardsGrid.style.display  = 'none';
+      } else {
+        emptyState.style.display = 'none';
+        cardsGrid.style.display  = 'grid';
+        cards.forEach((c, i) => cardsGrid.appendChild(createCardEl(c, i)));
+      }
+      updateCount();
+    }
+
+    function createCardEl(card, index) {
+      const wrap = document.createElement('div');
+      wrap.className = 'card-wrap';
+      wrap.style.animationDelay = `${index * 40}ms`;
+
+      wrap.innerHTML = `
+        <button class="delete-btn" data-index="${index}" aria-label="Delete card">✕</button>
+        <div class="card" data-index="${index}">
+          <div class="card-face card-front">
+            <div class="char">${escHtml(card.char)}</div>
+            <div class="pinyin">${escHtml(card.pinyin)}</div>
+            <span class="tap-hint">tap to reveal</span>
+          </div>
+          <div class="card-face card-back">
+            <div class="meaning">${escHtml(card.meaning)}</div>
+            <div class="meaning-hint">tap to flip back</div>
+          </div>
+        </div>`;
+
+      wrap.querySelector('.card').addEventListener('click', () => {
+        wrap.querySelector('.card').classList.toggle('flipped');
+      });
+
+      wrap.querySelector('.delete-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteCard(index);
+      });
+
+      return wrap;
+    }
+
+    function deleteCard(index) {
+      cards.splice(index, 1);
+      save();
+      renderAll();
+    }
+
+    function escHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ── Modal open/close ──
+    function openModal() {
+      clearForm();
+      overlay.classList.add('open');
+      setTimeout(() => charInput.focus(), 350);
+    }
+
+    function closeModal() {
+      overlay.classList.remove('open');
+    }
+
+    fabBtn.addEventListener('click', openModal);
+    cancelBtn.addEventListener('click', closeModal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+    // ── Form submit ──
+    function clearForm() {
+      charInput.value = pinyinInput.value = meaningInput.value = '';
+      ['char-error','pinyin-error','meaning-error'].forEach(id =>
+        document.getElementById(id).classList.remove('show'));
+    }
+
+    function validateForm() {
+      let ok = true;
+      [
+        [charInput,   'char-error'],
+        [pinyinInput, 'pinyin-error'],
+        [meaningInput,'meaning-error']
+      ].forEach(([inp, errId]) => {
+        const errEl = document.getElementById(errId);
+        if (!inp.value.trim()) {
+          errEl.classList.add('show');
+          ok = false;
+        } else {
+          errEl.classList.remove('show');
+        }
+      });
+      return ok;
+    }
+
+    saveBtn.addEventListener('click', () => {
+      if (!validateForm()) return;
+      cards.unshift({
+        char:    charInput.value.trim(),
+        pinyin:  pinyinInput.value.trim(),
+        meaning: meaningInput.value.trim()
+      });
+      save();
+      renderAll();
+      closeModal();
+    });
+
+    // submit on Enter from last field
+    meaningInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveBtn.click();
+    });
+
+    // ── Init ──
+    renderAll();
+  </script>
+</body>
+</html>
