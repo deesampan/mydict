@@ -396,6 +396,100 @@
     }
     .error-msg.show { display: block; }
 
+    /* ── Confirm dialog ── */
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.5);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .confirm-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .confirm-box {
+      background: var(--white);
+      border-radius: 20px;
+      padding: 28px 24px 20px;
+      width: 100%;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+      transform: scale(0.9);
+      transition: transform 0.2s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .confirm-overlay.open .confirm-box {
+      transform: scale(1);
+    }
+
+    .confirm-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+    }
+
+    .confirm-box h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .confirm-box p {
+      font-size: 13px;
+      color: var(--text-soft);
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    .confirm-box p strong {
+      color: var(--text);
+    }
+
+    .confirm-btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-keep {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--text-soft);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-delete-confirm {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: #ef4444;
+      color: var(--white);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-delete-confirm:active {
+      background: #dc2626;
+    }
+
     /* ── Animations ── */
     @keyframes pop-in {
       from { opacity: 0; transform: scale(0.88); }
@@ -429,6 +523,19 @@
   </main>
 
   <button class="fab" id="fab-btn" aria-label="Add card">＋</button>
+
+  <!-- Delete confirm dialog -->
+  <div class="confirm-overlay" id="confirm-overlay">
+    <div class="confirm-box">
+      <div class="confirm-icon">🗑️</div>
+      <h3>Delete this card?</h3>
+      <p id="confirm-text">This will permanently remove <strong></strong> from your deck.</p>
+      <div class="confirm-btn-row">
+        <button class="btn-keep" id="confirm-keep">Keep</button>
+        <button class="btn-delete-confirm" id="confirm-delete">Delete</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Add card modal -->
   <div class="overlay" id="overlay">
@@ -466,16 +573,22 @@
 
     let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
 
-    const overlay     = document.getElementById('overlay');
-    const fabBtn      = document.getElementById('fab-btn');
-    const cancelBtn   = document.getElementById('cancel-btn');
-    const saveBtn     = document.getElementById('save-btn');
-    const charInput   = document.getElementById('char-input');
-    const pinyinInput = document.getElementById('pinyin-input');
-    const meaningInput= document.getElementById('meaning-input');
-    const cardsGrid   = document.getElementById('cards-grid');
-    const emptyState  = document.getElementById('empty-state');
-    const countBadge  = document.getElementById('count-badge');
+    const overlay        = document.getElementById('overlay');
+    const fabBtn         = document.getElementById('fab-btn');
+    const cancelBtn      = document.getElementById('cancel-btn');
+    const saveBtn        = document.getElementById('save-btn');
+    const charInput      = document.getElementById('char-input');
+    const pinyinInput    = document.getElementById('pinyin-input');
+    const meaningInput   = document.getElementById('meaning-input');
+    const cardsGrid      = document.getElementById('cards-grid');
+    const emptyState     = document.getElementById('empty-state');
+    const countBadge     = document.getElementById('count-badge');
+    const confirmOverlay = document.getElementById('confirm-overlay');
+    const confirmText    = document.getElementById('confirm-text');
+    const confirmKeep    = document.getElementById('confirm-keep');
+    const confirmDelete  = document.getElementById('confirm-delete');
+
+    let pendingDeleteIndex = null;
 
     function save() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
@@ -524,11 +637,35 @@
 
       wrap.querySelector('.delete-btn').addEventListener('click', (e) => {
         e.stopPropagation();
-        deleteCard(index);
+        openConfirm(index);
       });
 
       return wrap;
     }
+
+    function openConfirm(index) {
+      pendingDeleteIndex = index;
+      const card = cards[index];
+      confirmText.innerHTML = `This will permanently remove <strong>${escHtml(card.char)}</strong> from your deck.`;
+      confirmOverlay.classList.add('open');
+    }
+
+    function closeConfirm() {
+      confirmOverlay.classList.remove('open');
+      pendingDeleteIndex = null;
+    }
+
+    confirmKeep.addEventListener('click', closeConfirm);
+    confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(); });
+
+    confirmDelete.addEventListener('click', () => {
+      if (pendingDeleteIndex !== null) {
+        cards.splice(pendingDeleteIndex, 1);
+        save();
+        renderAll();
+      }
+      closeConfirm();
+    });
 
     function deleteCard(index) {
       cards.splice(index, 1);
